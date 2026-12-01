@@ -30,6 +30,14 @@ Run the standalone asynchronous probe timing demo from the project root (no data
 python -m examples.async_probe_demo
 ```
 
+Demonstrate create, read, update, and delete with a separate temporary SQLite database:
+
+```bash
+python -m examples.sqlite_crud_demo
+```
+
+The demo deletes only its temporary sample device; there is no public delete endpoint.
+
 ## Endpoints
 
 - `POST /devices` registers a device and returns `201`.
