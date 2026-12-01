@@ -8,11 +8,11 @@ def test_device_crud_routes() -> None:
 
     created = client.post(
         "/devices",
-        json={"name": "router", "ip_address": "192.0.2.1"},
+        json={"name": "router", "device_type": "router", "ip_address": "192.0.2.1"},
     )
     assert created.status_code == 201
     device = created.json()
-    device_id = device["id"]
+    device_id = device["device_id"]
     assert device["name"] == "router"
 
     updated = client.patch(f"/devices/{device_id}", json={"name": "edge-router"})
@@ -36,9 +36,36 @@ def test_update_rejects_null_device_fields() -> None:
     client = TestClient(create_app())
     device = client.post(
         "/devices",
-        json={"name": "router", "ip_address": "192.0.2.1"},
+        json={"name": "router", "device_type": "router", "ip_address": "192.0.2.1"},
     ).json()
 
-    response = client.patch(f"/devices/{device['id']}", json={"name": None})
+    response = client.patch(f"/devices/{device['device_id']}", json={"name": None})
+
+    assert response.status_code == 422
+
+
+def test_create_uses_device_fields_and_default_status() -> None:
+    client = TestClient(create_app())
+
+    response = client.post(
+        "/devices",
+        json={"name": "core-switch", "device_type": "switch", "ip_address": "10.0.0.2"},
+    )
+
+    assert response.status_code == 201
+    device = response.json()
+    assert device["name"] == "core-switch"
+    assert device["device_type"] == "switch"
+    assert device["ip_address"] == "10.0.0.2"
+    assert device["status"] == "online"
+
+
+def test_create_rejects_invalid_ipv4_address() -> None:
+    client = TestClient(create_app())
+
+    response = client.post(
+        "/devices",
+        json={"name": "server", "device_type": "server", "ip_address": "2001:db8::1"},
+    )
 
     assert response.status_code == 422
