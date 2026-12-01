@@ -1,6 +1,11 @@
-from fastapi import FastAPI, Request
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+import app.db.models
+from app.db.database import Base, engine, get_session
 from app.repositories.device_repository import InMemoryDeviceRepository
 from app.routes.alerts import router as alerts_router
 from app.routes.devices import router as devices_router
@@ -8,7 +13,17 @@ from app.routes.health import router as health_router
 from app.services.device_service import DeviceAlreadyExistsError, DeviceNotFoundError
 
 
-app = FastAPI(title="Device API")
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+	Base.metadata.create_all(bind=engine)
+	yield
+
+
+app = FastAPI(
+	title="Device API",
+	lifespan=lifespan,
+	dependencies=[Depends(get_session, scope="function")],
+)
 app.state.device_repository = InMemoryDeviceRepository()
 
 

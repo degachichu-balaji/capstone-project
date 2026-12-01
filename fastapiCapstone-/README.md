@@ -2,7 +2,7 @@
 
 A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the repository keeps data in memory, and the events module creates alerts when a device goes offline.
 
-Device and alert data is stored only in process memory and shared across requests while the application is running. Restarting the server clears all registered devices and alerts; no database or persistent storage is used.
+Device and alert data is stored only in process memory and shared across requests while the application is running. Restarting the server clears all registered devices and alerts. On startup, the app also creates a local SQLite database (`netpulse.db`) and its tables, but the existing API does not yet store its data there.
 
 ## Setup
 
