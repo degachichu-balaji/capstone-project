@@ -1,19 +1,22 @@
 import logging
 from logging.config import dictConfig
 
+import structlog
+
 
 def configure_logging() -> None:
 	"""
-	Configure standard Python logging once at application startup.
-	Uses INFO as the default level and sets up named loggers.
-	Does not call logging.basicConfig repeatedly or replace Uvicorn handlers.
+	Configure standard Python logging with structlog integration.
+	Outputs one JSON object per application event.
+	Integrates with Python logging, includes ISO timestamp processor,
+	and uses JSONRenderer as the final renderer.
 	"""
-	config = {
+	logging_config = {
 		"version": 1,
 		"disable_existing_loggers": False,
 		"formatters": {
 			"standard": {
-				"format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+				"format": "%(message)s"
 			},
 		},
 		"handlers": {
@@ -41,4 +44,17 @@ def configure_logging() -> None:
 		},
 	}
 
-	dictConfig(config)
+	dictConfig(logging_config)
+
+	structlog.configure(
+		processors=[
+			structlog.contextvars.merge_contextvars,
+			structlog.processors.add_log_level,
+			structlog.processors.TimeStamper(fmt="iso"),
+			structlog.processors.JSONRenderer(),
+		],
+		context_class=dict,
+		logger_factory=structlog.stdlib.LoggerFactory(),
+		cache_logger_on_first_use=True,
+	)
+
