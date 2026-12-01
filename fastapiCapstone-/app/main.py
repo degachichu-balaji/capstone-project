@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse
 
 import app.db.models
 from app.db.database import Base, engine, get_session
-from app.repositories.device_repository import InMemoryDeviceRepository
 from app.routes.alerts import router as alerts_router
 from app.routes.devices import router as devices_router
 from app.routes.health import router as health_router
@@ -24,9 +23,6 @@ app = FastAPI(
 	lifespan=lifespan,
 	dependencies=[Depends(get_session, scope="function")],
 )
-app.state.device_repository = InMemoryDeviceRepository()
-
-
 @app.exception_handler(DeviceAlreadyExistsError)
 async def device_already_exists_handler(
 	request: Request, error: DeviceAlreadyExistsError

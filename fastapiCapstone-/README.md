@@ -1,10 +1,8 @@
 # Device API
 
-A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the repository keeps data in memory, and the events module creates alerts when a device goes offline.
+A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the repository stores data in SQLite, and the events module creates alerts when a device goes offline.
 
-Device and alert data is stored only in process memory and shared across requests while the application is running. Restarting the server clears all registered devices and alerts. On startup, the app also creates a local SQLite database (`netpulse.db`) and its tables, but the existing API does not yet store its data there.
-
-The SQLAlchemy repository implements the same device and alert contract using a supplied session. It does not commit transactions; the session dependency owns commits and rollbacks. The API still uses the in-memory repository.
+On startup, the app creates a local SQLite database (`netpulse.db`) and its tables if needed. Devices and alerts persist across restarts. The database is relative to the working directory used to start the application. Each request uses a session whose dependency commits on success and rolls back on failure.
 
 ## Setup
 
