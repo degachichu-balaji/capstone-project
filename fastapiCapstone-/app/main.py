@@ -15,6 +15,9 @@ from app.routes.devices import router as devices_router
 from app.routes.health import router as health_router
 from app.services.device_service import DeviceAlreadyExistsError, DeviceNotFoundError
 
+# Configure logging at module load time
+configure_logging()
+
 logger = structlog.get_logger(__name__)
 
 
@@ -26,7 +29,6 @@ def extract_device_id(error_message: str) -> str | None:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-	configure_logging()
 	Base.metadata.create_all(bind=engine)
 	yield
 
