@@ -65,7 +65,6 @@ class DeviceService:
 	def get_device(self, device_id: str) -> DeviceResponse:
 		device = self._repository.get_device(device_id)
 		if device is None:
-			logger.warning("device_not_found", device_id=device_id)
 			raise DeviceNotFoundError(f"Device '{device_id}' was not found")
 		return device
 
