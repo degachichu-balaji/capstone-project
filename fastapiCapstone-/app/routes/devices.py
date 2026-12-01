@@ -1,3 +1,4 @@
+import structlog
 from fastapi import APIRouter, Depends, status
 
 from app.dependencies import get_device_service
@@ -5,6 +6,7 @@ from app.models import DeviceCreate, DeviceResponse, DeviceSummary, StatusUpdate
 from app.services.device_service import DeviceService
 from app.services.probe import simulate_device_probe
 
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -19,6 +21,7 @@ def register_device(
 	device: DeviceCreate,
 	service: DeviceService = Depends(get_device_service),
 ) -> DeviceResponse:
+	logger.info("device_registration_requested", device_id=device.device_id)
 	return service.register(device)
 
 
@@ -70,4 +73,5 @@ def update_device_status(
 	status_update: StatusUpdate,
 	service: DeviceService = Depends(get_device_service),
 ) -> DeviceResponse:
+	logger.info("device_status_changed", device_id=device_id, new_status=status_update.status)
 	return service.update_status(device_id, status_update)
