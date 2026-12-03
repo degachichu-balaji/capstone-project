@@ -1,8 +1,8 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AlertRow, DeviceRow
-from app.models import AlertResponse, DeviceResponse, DeviceStatus, StatusUpdate
+from app.models import AlertResponse, DeviceResponse, DeviceStatus, DeviceType, StatusUpdate
 
 
 class SQLAlchemyDeviceRepository:
@@ -19,8 +19,31 @@ class SQLAlchemyDeviceRepository:
 		))
 		return device.model_copy(deep=True)
 
-	def list_devices(self) -> list[DeviceResponse]:
-		rows = self._session.scalars(select(DeviceRow)).all()
+	def list_devices(
+		self,
+		*,
+		search: str | None = None,
+		status: DeviceStatus | None = None,
+		device_type: DeviceType | None = None,
+		limit: int | None = None,
+		offset: int = 0,
+	) -> list[DeviceResponse]:
+		query = select(DeviceRow)
+		if search and (term := search.strip()):
+			pattern = f"%{term}%"
+			query = query.where(or_(
+				DeviceRow.name.ilike(pattern),
+				DeviceRow.device_id.ilike(pattern),
+				DeviceRow.ip_address.ilike(pattern),
+			))
+		if status is not None:
+			query = query.where(DeviceRow.status == status)
+		if device_type is not None:
+			query = query.where(DeviceRow.device_type == device_type)
+		query = query.order_by(DeviceRow.device_id).offset(offset)
+		if limit is not None:
+			query = query.limit(limit)
+		rows = self._session.scalars(query).all()
 		return [DeviceResponse.model_validate(row, from_attributes=True) for row in rows]
 
 	def get_device(self, device_id: str) -> DeviceResponse | None:

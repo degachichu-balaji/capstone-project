@@ -199,6 +199,124 @@ def test_register_device_with_structured_logging(client, caplog):
     assert "timestamp" in reg_logs[0]
 
 
+def test_list_devices_search_filters_and_pagination(client):
+    device_data = [
+        {
+            "device_id": "RTR-ALPHA-01",
+            "name": "Chennai Edge Router",
+            "device_type": "router",
+            "ip_address": "192.168.80.10",
+        },
+        {
+            "device_id": "SW-EDGE-01",
+            "name": "Chennai Edge Switch",
+            "device_type": "switch",
+            "ip_address": "192.168.80.11",
+            "status": "offline",
+        },
+        {
+            "device_id": "SRV-CORE-01",
+            "name": "Core database",
+            "device_type": "server",
+            "ip_address": "10.0.0.20",
+        },
+    ]
+    for device in device_data:
+        assert client.post("/devices", json=device).status_code == 201
+
+    all_devices = client.get("/devices")
+    assert all_devices.status_code == 200
+    assert [device["device_id"] for device in all_devices.json()] == [
+        "RTR-ALPHA-01", "SRV-CORE-01", "SW-EDGE-01",
+    ]
+
+    assert [device["device_id"] for device in client.get(
+        "/devices", params={"search": "cHENNAI"}
+    ).json()] == ["RTR-ALPHA-01", "SW-EDGE-01"]
+    assert [device["device_id"] for device in client.get(
+        "/devices", params={"search": "192.168.80.11"}
+    ).json()] == ["SW-EDGE-01"]
+    assert [device["device_id"] for device in client.get(
+        "/devices", params={"status": "offline"}
+    ).json()] == ["SW-EDGE-01"]
+    assert [device["device_id"] for device in client.get(
+        "/devices", params={"status": "online"}
+    ).json()] == ["RTR-ALPHA-01", "SRV-CORE-01"]
+    for device_type, expected_id in (
+        ("router", "RTR-ALPHA-01"),
+        ("switch", "SW-EDGE-01"),
+        ("server", "SRV-CORE-01"),
+    ):
+        response = client.get("/devices", params={"device_type": device_type})
+        assert [device["device_id"] for device in response.json()] == [expected_id]
+
+    combined = client.get(
+        "/devices",
+        params={"search": "chennai", "status": "offline", "device_type": "switch"},
+    )
+    assert [device["device_id"] for device in combined.json()] == ["SW-EDGE-01"]
+    assert client.get("/devices", params={"search": "no-such-device"}).json() == []
+    assert [device["device_id"] for device in client.get(
+        "/devices", params={"limit": 1, "offset": 1}
+    ).json()] == ["SRV-CORE-01"]
+    assert client.get("/devices", params={"limit": 0}).status_code == 422
+    assert client.get("/devices", params={"offset": -1}).status_code == 422
+    assert client.get("/devices", params={"status": "unknown"}).status_code == 422
+    assert client.get("/devices", params={"device_type": "firewall"}).status_code == 422
+
+
+def test_register_device_rejects_invalid_name_type_and_ip(client):
+    device_data = {
+        "device_id": "RTR-INVALID-001",
+        "name": "Test Router",
+        "device_type": "router",
+        "ip_address": "192.168.1.100",
+    }
+
+    for field, invalid_value in (
+        ("name", "   "),
+        ("device_type", "firewall"),
+        ("ip_address", "::1"),
+    ):
+        response = client.post("/devices", json={**device_data, field: invalid_value})
+        assert response.status_code == 422
+        assert field in str(response.json()["detail"])
+
+    assert client.get("/devices").json() == []
+
+
+def test_device_registration_supports_vite_cors_and_request_id(client):
+    origin = "http://localhost:5173"
+    preflight = client.options(
+        "/devices",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-request-id",
+        },
+    )
+
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == origin
+    assert "POST" in preflight.headers["access-control-allow-methods"]
+    assert "x-request-id" in preflight.headers["access-control-allow-headers"].lower()
+
+    response = client.post(
+        "/devices",
+        headers={"Origin": origin, "X-Request-ID": "dashboard-register-1"},
+        json={
+            "device_id": "RTR-CORS-001",
+            "name": "Dashboard router",
+            "device_type": "router",
+            "ip_address": "192.168.1.100",
+        },
+    )
+    assert response.status_code == 201
+    assert response.headers["access-control-allow-origin"] == origin
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["x-request-id"] == "dashboard-register-1"
+
+
 def test_device_not_found_logged_as_warning(client, caplog):
     """Test that 404 for unknown device logs warning."""
     response = client.get("/devices/UNKNOWN-999")

@@ -50,6 +50,12 @@ The demo deletes only its temporary sample device; there is no public delete end
 
 Device types are `router`, `switch`, or `server`; IP addresses must be IPv4. Status defaults to `online` when omitted during registration.
 
+`GET /devices` supports optional `search` (case-insensitive match against device name, ID, or IP address), `status` (`online` or `offline`), and `device_type` (`router`, `switch`, or `server`) query parameters. Filters can be combined. Optional `limit` and `offset` parameters provide pagination; without them, the endpoint returns the full device list.
+
+```text
+GET /devices?search=Chennai&status=online&device_type=router&limit=10&offset=0
+```
+
 ## Tests
 
 Run the service tests from the project root:

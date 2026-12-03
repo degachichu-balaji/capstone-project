@@ -36,6 +36,32 @@ def test_registration(service_and_repository) -> None:
     assert service.list() == [device]
 
 
+def test_list_filters_and_paginates_in_memory_repository(service_and_repository) -> None:
+    service, _ = service_and_repository
+    service.register(make_device("RTR-01"))
+    service.register(
+        DeviceCreate(
+            device_id="SW-01",
+            name="Chennai Edge Switch",
+            device_type="switch",
+            ip_address="192.168.1.11",
+            status="offline",
+        )
+    )
+    service.register(
+        DeviceCreate(
+            device_id="SRV-01",
+            name="Core database",
+            device_type="server",
+            ip_address="192.168.1.12",
+        )
+    )
+
+    filtered = service.list(search="CHENNAI", status="offline", device_type="switch")
+    assert [device.device_id for device in filtered] == ["SW-01"]
+    assert [device.device_id for device in service.list(limit=1, offset=1)] == ["SRV-01"]
+
+
 def test_empty_device_summary(service_and_repository) -> None:
     service, _ = service_and_repository
 
